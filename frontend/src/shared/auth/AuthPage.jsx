@@ -51,13 +51,13 @@ export default function AuthPage({ mode }) {
   const subheading = mode === 'login' ? 'Sign in to your IPC Sales workspace.' : mode === 'forgot' ? 'We’ll send a one-time code to your account email.' : mode === 'reset' ? 'Enter the 10-digit code from your reset email.' : 'Set up the first Super Admin account for this installation.';
 
   return <main className="grid min-h-screen bg-white lg:grid-cols-[minmax(380px,0.9fr)_1.1fr]">
-    <section className="relative hidden overflow-hidden bg-[#193d2d] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-16">
+    {/* <section className="relative hidden overflow-hidden bg-[#193d2d] px-12 py-10 text-white lg:flex lg:flex-col lg:justify-between xl:px-16">
       <div className="absolute -right-36 -top-32 h-[440px] w-[440px] rounded-full border border-white/[0.08]" /><div className="absolute -right-20 -top-16 h-[310px] w-[310px] rounded-full border border-white/[0.08]" />
       <Link to="/login" className="relative z-10 inline-flex w-fit items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-lg bg-[#c4db74] text-[#244b31]"><Leaf size={21} /></span><span className="display-font text-base font-extrabold">IPC <span className="font-medium text-white/55">SALES</span></span></Link>
       <div className="relative z-10 max-w-md pb-10"><span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.06] px-3 py-1.5 text-xs text-white/75"><ShieldCheck size={14} className="text-[#c4db74]" />Sales operations platform</span><h1 className="display-font text-[38px] font-bold leading-[1.14] tracking-[-0.03em]">Clear view.<br />Confident teams.</h1><p className="mt-5 max-w-sm text-sm leading-6 text-white/60">A focused workspace for the people who keep your sales operation moving.</p>
         <div className="mt-12 grid grid-cols-3 gap-3 border-t border-white/15 pt-5">{[['01', 'People'], ['02', 'Access'], ['03', 'Momentum']].map(([number, label]) => <div key={number}><p className="text-[10px] font-bold tracking-[0.14em] text-[#c4db74]">{number}</p><p className="mt-1.5 text-xs text-white/60">{label}</p></div>)}</div>
       </div><p className="relative z-10 text-[11px] text-white/35">IPC Sales Operations · Secure access</p>
-    </section>
+    </section> */}
 
     <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-10">
       <div className="w-full max-w-[430px] animate-in">
