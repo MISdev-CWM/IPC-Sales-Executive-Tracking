@@ -25,6 +25,16 @@ export async function login(request, response) {
   response.json(sessionPayload(result));
 }
 
+export async function forgotPassword(request, response) {
+  const result = await authService.requestPasswordReset(request.validated.body.email);
+  response.status(202).json(result);
+}
+
+export async function resetPassword(request, response) {
+  await authService.resetPassword(request.validated.body.token, request.validated.body.password);
+  response.status(204).end();
+}
+
 export async function refreshToken(request, response) {
   const result = await authService.refreshSession(request.validated.body.refreshToken);
   response.json(sessionPayload(result));

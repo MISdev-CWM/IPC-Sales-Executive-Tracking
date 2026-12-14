@@ -24,6 +24,19 @@ export const loginSchema = z.object({
   }).strict(),
 }).strict();
 
+export const forgotPasswordSchema = z.object({
+  body: z.object({
+    email: z.string().trim().email().max(254).transform((email) => email.toLowerCase()),
+  }).strict(),
+}).strict();
+
+export const resetPasswordSchema = z.object({
+  body: z.object({
+    token: z.string().regex(/^\d{10}$/),
+    password: passwordSchema,
+  }).strict(),
+}).strict();
+
 export const refreshSchema = z.object({
   body: z.object({ refreshToken: z.string().min(1) }).strict(),
 }).strict();
