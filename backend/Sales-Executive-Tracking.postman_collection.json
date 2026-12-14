@@ -68,6 +68,30 @@
       }
     },
     {
+      "name": "Forgot Password",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"owner@example.com\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/forgot-password"
+      }
+    },
+    {
+      "name": "Reset Password",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"token\": \"0123456789\",\n  \"password\": \"replace-with-a-unique-password\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/reset-password"
+      }
+    },
+    {
       "name": "Refresh Token",
       "event": [
         {

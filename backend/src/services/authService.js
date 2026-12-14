@@ -1,15 +1,19 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import BootstrapLock from '../models/BootstrapLock.js';
+import PasswordResetToken from '../models/PasswordResetToken.js';
 import RefreshToken from '../models/RefreshToken.js';
 import User, { USER_ROLES } from '../models/User.js';
 import { env } from '../utils/config.js';
 import AppError from '../utils/AppError.js';
 import { hashToken, issueTokenPair } from '../utils/tokens.js';
+import { sendPasswordResetEmail } from './emailService.js';
 
 const normalizeIdentifier = (identifier) => identifier.includes('@')
   ? { email: identifier.trim().toLowerCase() }
   : { employeeId: identifier.trim().toUpperCase() };
+
+const hashPasswordResetOtp = (otp) => createHmac('sha256', env.accessSecret).update(otp).digest('hex');
 
 export async function registerUser(actor, data) {
   if (actor.role === USER_ROLES.SUPER_ADMIN) {
@@ -77,6 +81,52 @@ export async function login(identifier, password) {
   if (!user.status) throw new AppError(403, 'This account is deactivated');
 
   return { user, ...(await issueTokenPair(user)) };
+}
+
+export async function requestPasswordReset(email) {
+  const genericResponse = {
+    message: 'If an account exists for this email, password reset instructions will be sent.',
+  };
+  const user = await User.findOne({ email }).select('_id email');
+  if (!user) return genericResponse;
+
+  const otp = randomInt(0, 10_000_000_000).toString().padStart(10, '0');
+  const tokenHash = hashPasswordResetOtp(otp);
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+
+  await PasswordResetToken.findOneAndUpdate(
+    { userId: user._id },
+    { $set: { tokenHash, expiresAt } },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+
+  try {
+    await sendPasswordResetEmail(user.email, otp);
+  } catch (error) {
+    await PasswordResetToken.deleteOne({ userId: user._id, tokenHash });
+    console.error('Password reset email delivery failed', error);
+  }
+
+  return genericResponse;
+}
+
+export async function resetPassword(token, password) {
+  const resetToken = await PasswordResetToken.findOneAndDelete({
+    tokenHash: hashPasswordResetOtp(token),
+    expiresAt: { $gt: new Date() },
+  });
+  if (!resetToken) throw new AppError(400, 'Invalid or expired password reset token');
+
+  const user = await User.findById(resetToken.userId);
+  if (!user) throw new AppError(400, 'Invalid or expired password reset token');
+
+  user.password = password;
+  await user.save();
+  await RefreshToken.updateMany(
+    { userId: user._id, revokedAt: null },
+    { $set: { revokedAt: new Date() } },
+  );
+  await PasswordResetToken.deleteMany({ userId: user._id });
 }
 
 export async function refreshSession(rawToken) {

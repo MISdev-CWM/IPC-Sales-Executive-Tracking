@@ -5,7 +5,7 @@ import AppError from '../utils/AppError.js';
 function canManage(actor, target) {
   if (actor.role === USER_ROLES.SUPER_ADMIN) return true;
   if (actor.role === USER_ROLES.ADMIN) {
-    return target.role === USER_ROLES.SALES_EXECUTIVE && String(target.createdBy) === String(actor._id);
+    return target.role === USER_ROLES.SALES_EXECUTIVE;
   }
   return String(target._id) === String(actor._id);
 }
@@ -22,7 +22,7 @@ export async function listUsers(actor, query) {
     if (query.role && query.role !== USER_ROLES.SALES_EXECUTIVE) {
       throw new AppError(403, 'Admins may list Sales Executives only');
     }
-    filters.push({ role: USER_ROLES.SALES_EXECUTIVE }, { createdBy: actor._id });
+    filters.push({ role: USER_ROLES.SALES_EXECUTIVE });
   }
   if (query.role) filters.push({ role: query.role });
   if (query.status !== undefined) filters.push({ status: query.status === 'true' });

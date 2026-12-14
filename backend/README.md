@@ -1,6 +1,6 @@
 # Sales Executive Tracking API
 
-Phase 1 backend for user registration, authentication, and user management. It uses Node.js, Express, MongoDB Atlas, Mongoose, bcrypt, JWT, and Zod. No frontend, shop management, GPS tracking, or seed files are included.
+Backend for user registration, authentication, user management, and shop management. It uses Node.js, Express, MongoDB Atlas, Mongoose, bcrypt, JWT, and Zod. GPS tracking and seed files are not included.
 
 ## Requirements
 
@@ -17,7 +17,7 @@ Phase 1 backend for user registration, authentication, and user management. It u
 
 2. In MongoDB Atlas, create a database user, allow the deployment host in Network Access, and copy the application's connection string. Replace the username, password, and database name in the URI; URL-encode special characters in credentials.
 
-3. Copy `.env.example` to `.env`. Set `MONGODB_URI`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET`. Use independently generated random secrets of at least 32 characters. Keep `.env` out of source control. For example, generate values locally with `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"` and run it separately for each JWT secret.
+3. Copy `.env.example` to `.env`. Set `MONGODB_URI`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, and the SMTP settings: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_SECURE` (`false` for STARTTLS on port 587, `true` for TLS on port 465), `SMTP_USER`, `SMTP_PASSWORD`, and `SMTP_FROM` (the sender address). SMTP settings are required for server startup so password reset email delivery is available. Use independently generated random secrets of at least 32 characters for the JWT secrets. Keep `.env` out of source control. For example, generate values locally with `node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"` and run it separately for each JWT secret.
 
 4. CORS is enabled without credentialed cookies so browser clients can call the API with bearer tokens from any origin. For production, restrict origins at your reverse proxy if your deployment requires an origin allowlist. Mobile clients do not use browser CORS enforcement. Access tokens last 15 minutes, refresh tokens last 30 days, and bcrypt uses 12 rounds.
 
@@ -37,7 +37,11 @@ Registration is protected by a bearer access token. A Super Admin can register `
 
 Access tokens are short-lived JWTs. Refresh tokens are JWTs whose SHA-256 hashes are stored in MongoDB; refresh rotates and revokes the previous token. Logout revokes the supplied refresh token, or all active refresh tokens for the authenticated user if none is supplied. Clients should store tokens in platform-appropriate secure storage and send access tokens as `Authorization: Bearer <token>`.
 
-Admins can list and manage only the Sales Executives they created. Users can read their own profile; Super Admins can access all user records. Only Super Admins can delete users. Profile updates accept only personal fields and cannot change roles, status, or creator.
+Forgot-password requests send a single-use 10-digit OTP to the account email address. OTPs expire after 30 minutes and are stored as keyed hashes. The request response is the same whether or not an account exists for the email. Resetting a password revokes the user's active refresh tokens; existing access tokens remain valid until their short expiry.
+
+Admins can list and manage Sales Executives across the organization. Users can read their own profile; Super Admins can access all user records. Only Super Admins can delete users. Profile updates accept only personal fields and cannot change roles, status, or creator.
+
+Admins and Super Admins can create, list, update, and delete shops. Each shop has a name, latitude, longitude, and address. Coordinates are decimal degrees; latitude must be between -90 and 90, and longitude between -180 and 180.
 
 ## API
 
@@ -46,6 +50,8 @@ Admins can list and manage only the Sales Executives they created. Users can rea
 | POST | `/api/auth/initial-superadmin` | One-time initialization proof |
 | POST | `/api/auth/register` | Super Admin or Admin |
 | POST | `/api/auth/login` | Public, rate limited |
+| POST | `/api/auth/forgot-password` | Public, rate limited |
+| POST | `/api/auth/reset-password` | Public, rate limited |
 | POST | `/api/auth/refresh-token` | Refresh token, rate limited |
 | POST | `/api/auth/logout` | Authenticated |
 | GET | `/api/users` | Super Admin or Admin; supports `page`, `limit`, `search`, `role`, `status` |
@@ -54,6 +60,10 @@ Admins can list and manage only the Sales Executives they created. Users can rea
 | PUT | `/api/users/:id` | Self, scoped Admin, or Super Admin |
 | PATCH | `/api/users/:id/status` | Admin or Super Admin within scope |
 | DELETE | `/api/users/:id` | Super Admin |
+| GET | `/api/shops` | Admin or Super Admin |
+| POST | `/api/shops` | Admin or Super Admin |
+| PUT | `/api/shops/:id` | Admin or Super Admin |
+| DELETE | `/api/shops/:id` | Admin or Super Admin |
 
 `search` matches full name and Employee ID. `status` is `true` or `false`. User list responses include `users` and `pagination`.
 
@@ -83,6 +93,26 @@ Content-Type: application/json
 
 { "identifier": "OWNER-001", "password": "replace-with-a-unique-password" }
 ```
+
+Request a password reset email:
+
+```http
+POST /api/auth/forgot-password
+Content-Type: application/json
+
+{ "email": "owner@example.com" }
+```
+
+The endpoint responds with `202 Accepted` and a generic message for all valid requests. To complete the reset, submit the 10-digit OTP from the email in the `token` field, along with a new password:
+
+```http
+POST /api/auth/reset-password
+Content-Type: application/json
+
+{ "token": "0123456789", "password": "replace-with-a-unique-password" }
+```
+
+Successful reset returns `204 No Content`. Expired, invalid, or previously used tokens return `400`.
 
 Successful login returns `accessToken`, `refreshToken`, `tokenType`, and a sanitized `user` object. Never log or expose either token or the initialization proof.
 
