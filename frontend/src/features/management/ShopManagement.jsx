@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { CircleAlert, MapPin, Pencil, Plus, Store, Trash2, X } from 'lucide-react';
+import { CircleAlert, MapPin, Pencil, Plus, Store, Trash2, Users, X } from 'lucide-react';
 import { request } from '../../shared/api/client.js';
 import { Button, EmptyState, Field, Modal } from '../../shared/components/UI.jsx';
 import { useToast } from '../../shared/components/Toast.jsx';
 
-const emptyShop = { name: '', latitude: '', longitude: '', address: '' };
+const emptyShop = { name: '', latitude: '', longitude: '', address: '', assignedExecutives: [] };
 
 function ShopFormModal({ shop, onClose, onSaved }) {
   const [form, setForm] = useState(shop ? {
@@ -12,10 +12,25 @@ function ShopFormModal({ shop, onClose, onSaved }) {
     latitude: shop.latitude === undefined ? '' : String(shop.latitude),
     longitude: shop.longitude === undefined ? '' : String(shop.longitude),
     address: shop.address,
+    assignedExecutives: shop.assignedExecutives?.map((executive) => String(executive._id || executive)) || [],
   } : emptyShop);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [executives, setExecutives] = useState([]);
   const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  useEffect(() => {
+    request('/users?role=sales_executive&status=true&limit=100')
+      .then((result) => setExecutives(result.users))
+      .catch((requestError) => setError(requestError.message));
+  }, []);
+
+  const toggleExecutive = (executiveId) => setForm((current) => ({
+    ...current,
+    assignedExecutives: current.assignedExecutives.includes(executiveId)
+      ? current.assignedExecutives.filter((id) => id !== executiveId)
+      : [...current.assignedExecutives, executiveId],
+  }));
 
   const save = async (event) => {
     event.preventDefault();
@@ -48,6 +63,15 @@ function ShopFormModal({ shop, onClose, onSaved }) {
         <span>Address</span>
         <textarea className="input-base min-h-24 resize-y font-normal" placeholder="Street address and additional details" value={form.address} onChange={set('address')} minLength={2} maxLength={300} required />
       </label>
+      <fieldset className="grid gap-2">
+        <legend className="text-sm font-semibold text-[#465147]">Sales executives</legend>
+        <div className="max-h-40 overflow-y-auto rounded-md border border-[#dfe5dd] p-2">
+          {executives.length ? executives.map((executive) => {
+            const id = String(executive._id);
+            return <label key={id} className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm font-normal text-[#465147] hover:bg-[#f7f9f6]"><input type="checkbox" checked={form.assignedExecutives.includes(id)} onChange={() => toggleExecutive(id)} /><span>{executive.fullName}</span><span className="text-xs text-[#899188]">{executive.employeeId}</span></label>;
+          }) : <p className="px-2 py-3 text-sm text-[#899188]">No active sales executives available.</p>}
+        </div>
+      </fieldset>
       <div className="mt-2 flex justify-end gap-2"><Button variant="secondary" type="button" onClick={onClose}>Cancel</Button><Button disabled={busy}>{busy ? 'Saving…' : shop ? 'Save changes' : 'Create shop'}</Button></div>
     </form>
   </Modal>;
@@ -99,7 +123,7 @@ export default function ShopManagement() {
     </div>
     {error && <div className="mt-5 flex items-center justify-between rounded-md border border-[#f1d2cd] bg-[#fff4f1] px-4 py-2.5 text-sm text-[#a8493e]" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss error"><X size={15} /></button></div>}
     <section className="mt-7 overflow-hidden rounded-lg border border-[#e6ebe4] bg-white">
-      {loading ? <div className="px-6 py-14 text-center text-sm text-[#858e85]">Loading shops…</div> : shops.length ? <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-left"><thead><tr className="bg-[#fafbf9] text-[10px] font-bold uppercase tracking-[0.12em] text-[#899189]"><th className="px-5 py-3.5">Shop</th><th className="px-4 py-3.5">Coordinates (lat, long)</th><th className="px-4 py-3.5">Address</th><th className="px-4 py-3.5 text-right">Actions</th></tr></thead><tbody className="divide-y divide-[#eff1ed]">{shops.map((shop) => <tr key={shop._id} className="hover:bg-[#fcfdfb]"><td className="px-5 py-4"><div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#edf3ec] text-[#4c8058]"><Store size={17} /></span><span className="text-sm font-semibold text-[#364137]">{shop.name}</span></div></td><td className="px-4 py-4 text-sm text-[#657066]"><span className="inline-flex items-center gap-1.5"><MapPin size={14} className="shrink-0 text-[#8a928a]" />{shop.latitude ?? '—'}, {shop.longitude ?? '—'}</span></td><td className="max-w-[360px] whitespace-pre-wrap px-4 py-4 text-sm text-[#657066]">{shop.address}</td><td className="px-4 py-4"><div className="flex justify-end gap-1"><IconButton title={`Edit ${shop.name}`} onClick={() => setEditor({ shop })}><Pencil size={15} /></IconButton><IconButton title={`Delete ${shop.name}`} onClick={() => removeShop(shop)} danger><Trash2 size={15} /></IconButton></div></td></tr>)}</tbody></table></div> : <EmptyState icon={Store} title="No shops yet" detail="Add your first shop to keep its name, coordinates, and address in one place." action={<Button onClick={() => setEditor({ shop: null })}><Plus size={15} />Add a shop</Button>} />}
+      {loading ? <div className="px-6 py-14 text-center text-sm text-[#858e85]">Loading shops…</div> : shops.length ? <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-left"><thead><tr className="bg-[#fafbf9] text-[10px] font-bold uppercase tracking-[0.12em] text-[#899189]"><th className="px-5 py-3.5">Shop</th><th className="px-4 py-3.5">Coordinates (lat, long)</th><th className="px-4 py-3.5">Assigned executives</th><th className="px-4 py-3.5">Address</th><th className="px-4 py-3.5 text-right">Actions</th></tr></thead><tbody className="divide-y divide-[#eff1ed]">{shops.map((shop) => <tr key={shop._id} className="hover:bg-[#fcfdfb]"><td className="px-5 py-4"><div className="flex items-center gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#edf3ec] text-[#4c8058]"><Store size={17} /></span><span className="text-sm font-semibold text-[#364137]">{shop.name}</span></div></td><td className="px-4 py-4 text-sm text-[#657066]"><span className="inline-flex items-center gap-1.5"><MapPin size={14} className="shrink-0 text-[#8a928a]" />{shop.latitude ?? '—'}, {shop.longitude ?? '—'}</span></td><td className="px-4 py-4 text-sm text-[#657066]"><span className="inline-flex items-center gap-1.5"><Users size={14} className="shrink-0 text-[#8a928a]" />{shop.assignedExecutives?.length ? shop.assignedExecutives.map((executive) => executive.fullName || 'Sales Executive').join(', ') : 'Unassigned'}</span></td><td className="max-w-[360px] whitespace-pre-wrap px-4 py-4 text-sm text-[#657066]">{shop.address}</td><td className="px-4 py-4"><div className="flex justify-end gap-1"><IconButton title={`Edit ${shop.name}`} onClick={() => setEditor({ shop })}><Pencil size={15} /></IconButton><IconButton title={`Delete ${shop.name}`} onClick={() => removeShop(shop)} danger><Trash2 size={15} /></IconButton></div></td></tr>)}</tbody></table></div> : <EmptyState icon={Store} title="No shops yet" detail="Add your first shop to keep its name, coordinates, and address in one place." action={<Button onClick={() => setEditor({ shop: null })}><Plus size={15} />Add a shop</Button>} />}
     </section>
     {editor && <ShopFormModal shop={editor.shop} onClose={() => setEditor(null)} onSaved={saveShop} />}
   </div>;
